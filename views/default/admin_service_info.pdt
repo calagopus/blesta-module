@@ -1,51 +1,74 @@
 <?php /** @var View $this **/ ?>
 
-<?php if (isset($server) && $server) { ?>
+<?php if (empty($summary)) { ?>
+<p><?php $this->_('Calagopus.service_info.unavailable'); ?></p>
+<?php } else { ?>
 <table class="table">
     <tbody>
         <tr>
             <td><strong><?php $this->_('Calagopus.service_info.server_name'); ?></strong></td>
-            <td><?php echo $this->Html->safe($server->name ?? ($service_fields->server_name ?? '')); ?></td>
+            <td><?php echo $this->Html->safe($summary['name']); ?></td>
         </tr>
         <tr>
             <td><strong><?php $this->_('Calagopus.service_info.server_uuid'); ?></strong></td>
-            <td><?php echo $this->Html->safe($server->uuid ?? ($service_fields->server_uuid ?? '')); ?></td>
+            <td><?php echo $this->Html->safe($server->uuid ?? ''); ?></td>
         </tr>
         <tr>
-            <td><strong><?php $this->_('Calagopus.service_info.status'); ?></strong></td>
-            <td><?php echo $this->Html->safe(
-                ($server->is_suspended ?? false) ? 'Suspended' : ($server->status ?? 'Active')
-            ); ?></td>
+            <td><strong><?php $this->_('Calagopus.service_info.state'); ?></strong></td>
+            <td>
+                <?php if ($summary['state']) { ?>
+                    <span class="badge bg-<?php echo $this->Html->safe($summary['state']['class']); ?>"><?php echo $this->Html->safe($summary['state']['label']); ?></span>
+                <?php } ?>
+            </td>
         </tr>
         <tr>
             <td><strong><?php $this->_('Calagopus.service_info.address'); ?></strong></td>
-            <td><?php
-            $ip = $server->allocation->ip_alias ?? ($server->allocation->ip ?? ($service_fields->server_ip ?? ''));
-            $port = $server->allocation->port ?? ($service_fields->server_port ?? '');
-            echo $this->Html->safe($ip . ($port ? ':' . $port : ''));
-            ?></td>
-        </tr>
-        <tr>
-            <td><strong><?php $this->_('Calagopus.service_info.memory'); ?></strong></td>
-            <td><?php echo $this->Html->safe(($server->limits->memory ?? 0) . ' MiB'); ?></td>
-        </tr>
-        <tr>
-            <td><strong><?php $this->_('Calagopus.service_info.disk'); ?></strong></td>
-            <td><?php echo $this->Html->safe(($server->limits->disk ?? 0) . ' MiB'); ?></td>
+            <td>
+                <?php if ($summary['address']) { ?>
+                    <span class="font-monospace"><?php echo $this->Html->safe($summary['address']); ?></span>
+                <?php } else { ?>
+                    <span class="text-muted"><?php $this->_('Calagopus.service_info.no_address'); ?></span>
+                <?php } ?>
+            </td>
         </tr>
         <tr>
             <td><strong><?php $this->_('Calagopus.service_info.node'); ?></strong></td>
-            <td><?php echo $this->Html->safe($server->node->name ?? 'N/A'); ?></td>
+            <td>
+                <?php echo $this->Html->safe($server->node->name ?? ''); ?>
+                <?php if ($summary['location'] !== '') { ?>
+                    <span class="text-muted">(<?php echo $this->Html->safe($summary['location']); ?>)</span>
+                <?php } ?>
+            </td>
+        </tr>
+        <tr>
+            <td><strong><?php $this->_('Calagopus.service_info.owner'); ?></strong></td>
+            <td><?php echo $this->Html->safe(($server->owner->username ?? '') . ' (' . ($server->owner->email ?? '') . ')'); ?></td>
+        </tr>
+        <?php foreach (['memory', 'disk', 'cpu'] as $key) { ?>
+            <?php $resource = $summary['resources'][$key]; ?>
+            <tr>
+                <td><strong><?php $this->_('Calagopus.service_info.' . $key); ?></strong></td>
+                <td><?php if ($resource['used'] !== null) { ?><?php echo $this->Html->safe($resource['used']); ?> / <?php } ?><?php echo $this->Html->safe($resource['limit']); ?></td>
+            </tr>
+        <?php } ?>
+        <tr>
+            <td><strong><?php $this->_('Calagopus.service_info.includes'); ?></strong></td>
+            <td>
+                <?php
+                $limits = [];
+                foreach ($summary['includes'] as $include) {
+                    $limits[] = $this->Html->safe($include['label']) . ' ' . $this->Html->safe($include['value']);
+                }
+                echo implode(' &middot; ', $limits);
+                ?>
+            </td>
         </tr>
         <tr>
             <td><strong><?php $this->_('Calagopus.service_info.panel'); ?></strong></td>
             <td>
-                <a href="<?php echo $this->Html->safe($panel_url . '/server/' . ($server->uuid ?? '')); ?>"
-                   target="_blank"><?php $this->_('Calagopus.service_info.open_panel'); ?></a>
+                <a href="<?php echo $this->Html->safe($panel_url); ?>" target="_blank" rel="noopener"><?php $this->_('Calagopus.service_info.open_panel'); ?></a>
             </td>
         </tr>
     </tbody>
 </table>
-<?php } else { ?>
-<p><?php $this->_('Calagopus.service_info.unavailable'); ?></p>
 <?php } ?>

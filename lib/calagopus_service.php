@@ -482,4 +482,215 @@ class CalagopusService
 
         return $rules;
     }
+
+    /**
+     * Gets the state of a server as the panel shows it to its owner, in the panel's order of
+     * precedence: suspended, transferring, node maintenance, install/restore state, then the live
+     * power state.
+     *
+     * @param stdClass $server The Calagopus server
+     * @param stdClass|null $usage The live usage of the server, or null if unknown
+     * @return array|null An array containing 'label' and 'class' (a badge class), or null if unknown
+     */
+    public function getServerState($server, $usage = null)
+    {
+        $install_states = [
+            'installing' => 'info',
+            'install_failed' => 'danger',
+            'restoring_backup' => 'warning',
+            'backup_restore_failed' => 'danger',
+        ];
+        $power_states = [
+            'running' => 'success',
+            'starting' => 'warning',
+            'stopping' => 'warning',
+            'offline' => 'secondary',
+        ];
+
+        $status = $server->status ?? '';
+        $power_state = $usage->state ?? '';
+
+        if (!empty($server->is_suspended)) {
+            $state = ['suspended', 'danger'];
+        } elseif (!empty($server->is_transferring)) {
+            $state = ['transferring', 'info'];
+        } elseif (!empty($server->node->maintenance_enabled)) {
+            $state = ['maintenance', 'danger'];
+        } elseif (isset($install_states[$status])) {
+            $state = [$status, $install_states[$status]];
+        } elseif (isset($power_states[$power_state])) {
+            $state = [$power_state, $power_states[$power_state]];
+        } else {
+            return null;
+        }
+
+        return [
+            'label' => Language::_('Calagopus.service_info.state_' . $state[0], true),
+            'class' => $state[1],
+        ];
+    }
+
+    /**
+     * Gets the memory, disk and CPU of a server as "used" (live, if known) and "limit" display
+     * strings, plus the used percentage when both are known. Memory and CPU use only count while
+     * the server is up; disk use is shown whatever the power state.
+     *
+     * @param stdClass $server The Calagopus server
+     * @param stdClass|null $usage The live usage of the server, or null if unknown
+     * @return array An array keyed by memory, disk and cpu, each containing 'used', 'limit' and 'percent'
+     */
+    public function getServerResources($server, $usage = null)
+    {
+        $is_up = in_array($usage->state ?? null, ['running', 'starting', 'stopping'], true);
+        $bytes = function ($value) {
+            return $this->formatBytes($value);
+        };
+        $percent = function ($value) {
+            return round($value, 1) . '%';
+        };
+
+        $resources = [
+            'memory' => [
+                (int)($server->limits->memory ?? 0) * 1048576,
+                $is_up && isset($usage->memory_bytes) ? (int)$usage->memory_bytes : null,
+                $bytes
+            ],
+            'disk' => [
+                (int)($server->limits->disk ?? 0) * 1048576,
+                isset($usage->disk_bytes) ? (int)$usage->disk_bytes : null,
+                $bytes
+            ],
+            'cpu' => [
+                (int)($server->limits->cpu ?? 0),
+                $is_up && isset($usage->cpu_absolute) ? (float)$usage->cpu_absolute : null,
+                $percent
+            ],
+        ];
+
+        $result = [];
+        foreach ($resources as $key => $resource) {
+            list($limit, $used, $format) = $resource;
+            $result[$key] = [
+                'used' => $used !== null ? $format($used) : null,
+                'limit' => $limit > 0 ? $format($limit) : Language::_('Calagopus.service_info.unlimited', true),
+                'percent' => $used !== null && $limit > 0 ? (int)min(100, round($used / $limit * 100)) : null,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Gets a server's feature limits as label/value pairs: the built-in ones first, then any
+     * numeric limit an extension adds, labelled from its key since the panel has no display names
+     * for them.
+     *
+     * @param stdClass $server The Calagopus server
+     * @return array A list of arrays containing 'label' and 'value'
+     */
+    public function getServerIncludes($server)
+    {
+        $feature_limits = isset($server->feature_limits) ? (array)$server->feature_limits : [];
+        $built_in = [
+            'databases' => 'databases',
+            'backups' => 'backups',
+            'allocations' => 'ports',
+            'schedules' => 'schedules'
+        ];
+
+        $includes = [];
+        foreach ($built_in as $key => $label) {
+            $includes[] = [
+                'label' => Language::_('Calagopus.service_info.' . $label, true),
+                'value' => (int)($feature_limits[$key] ?? 0)
+            ];
+        }
+
+        foreach ($feature_limits as $key => $value) {
+            if (!isset($built_in[$key]) && (is_int($value) || is_float($value))) {
+                $includes[] = ['label' => $this->humanizeKey((string)$key), 'value' => $value];
+            }
+        }
+
+        return $includes;
+    }
+
+    /**
+     * Turns a feature limit key into a label: "max_players", "max-players" and "maxPlayers" all
+     * become "Max players".
+     *
+     * @param string $key The key
+     * @return string The label
+     */
+    private function humanizeKey($key)
+    {
+        $words = preg_replace(
+            ['/([a-z\d])([A-Z])/', '/([A-Z]+)([A-Z][a-z])/', '/[_\-\s]+/'],
+            ['$1 $2', '$1 $2', ' '],
+            $key
+        );
+
+        return ucfirst(strtolower(trim($words)));
+    }
+
+    /**
+     * Gets the address of a server's primary allocation as host:port, preferring the alias like
+     * the panel does. IPv6 hosts are bracketed so the result can be pasted into a game client.
+     *
+     * @param stdClass|null $allocation The primary allocation of the server
+     * @return string|null The address, or null if the server has no allocation
+     */
+    public function getServerAddress($allocation)
+    {
+        if (empty($allocation)) {
+            return null;
+        }
+
+        $host = !empty($allocation->ip_alias) ? $allocation->ip_alias : ($allocation->ip ?? '');
+        if (strpos($host, ':') !== false) {
+            $host = '[' . $host . ']';
+        }
+
+        return $host . ':' . ($allocation->port ?? '');
+    }
+
+    /**
+     * Formats a number of bytes using binary units (e.g. "1.5 GiB").
+     *
+     * @param float $bytes The number of bytes
+     * @return string The formatted size
+     */
+    public function formatBytes($bytes)
+    {
+        $units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+        $i = 0;
+        while ($bytes >= 1024 && $i < count($units) - 1) {
+            $bytes /= 1024;
+            $i++;
+        }
+
+        return rtrim(rtrim(number_format($bytes, 2, '.', ''), '0'), '.') . ' ' . $units[$i];
+    }
+
+    /**
+     * Formats an uptime as days and hours, hours and minutes, or minutes.
+     *
+     * @param int $milliseconds The uptime in milliseconds
+     * @return string The formatted uptime
+     */
+    public function formatUptime($milliseconds)
+    {
+        $minutes = intdiv((int)$milliseconds, 60000);
+        $days = intdiv($minutes, 1440);
+        $hours = intdiv($minutes % 1440, 60);
+
+        if ($days > 0) {
+            return sprintf('%dd %dh', $days, $hours);
+        }
+        if ($hours > 0) {
+            return sprintf('%dh %dm', $hours, $minutes % 60);
+        }
+
+        return sprintf('%dm', $minutes);
+    }
 }

@@ -1,42 +1,88 @@
 <?php /** @var View $this **/ ?>
 
-<div class="table-responsive">
-<?php if (isset($server) && $server) { ?>
-    <table class="table table-curved table-striped">
-        <tbody>
-            <tr>
-                <td><strong><?php $this->_('Calagopus.service_info.server_name'); ?></strong></td>
-                <td><?php echo $this->Html->safe($server->name ?? ($service_fields->server_name ?? '')); ?></td>
-            </tr>
-            <tr>
-                <td><strong><?php $this->_('Calagopus.service_info.status'); ?></strong></td>
-                <td><?php echo $this->Html->safe(
-                    ($server->is_suspended ?? false) ? 'Suspended' : ($server->status ?? 'Active')
-                ); ?></td>
-            </tr>
-            <tr>
-                <td><strong><?php $this->_('Calagopus.service_info.address'); ?></strong></td>
-                <td><?php
-                $ip = $server->allocation->ip_alias ?? ($server->allocation->ip ?? ($service_fields->server_ip ?? ''));
-                $port = $server->allocation->port ?? ($service_fields->server_port ?? '');
-                echo $this->Html->safe($ip . ($port ? ':' . $port : ''));
-                ?></td>
-            </tr>
-            <tr>
-                <td><strong><?php $this->_('Calagopus.service_info.memory'); ?></strong></td>
-                <td><?php echo $this->Html->safe(($server->limits->memory ?? 0) . ' MiB'); ?></td>
-            </tr>
-            <tr>
-                <td><strong><?php $this->_('Calagopus.service_info.disk'); ?></strong></td>
-                <td><?php echo $this->Html->safe(($server->limits->disk ?? 0) . ' MiB'); ?></td>
-            </tr>
-        </tbody>
-    </table>
-    <a href="<?php echo $this->Html->safe($panel_url . '/server/' . ($server->uuid ?? '')); ?>"
-       target="_blank" class="btn btn-primary">
-        <?php $this->_('Calagopus.service_info.open_panel'); ?>
-    </a>
+<?php if (empty($summary)) { ?>
+    <p class="mb-0"><?php $this->_('Calagopus.service_info.unavailable'); ?></p>
 <?php } else { ?>
-    <p><?php $this->_('Calagopus.service_info.unavailable'); ?></p>
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <div class="mr-3">
+            <h4 class="mb-0"><?php echo $this->Html->safe($summary['name']); ?></h4>
+            <?php if ($summary['egg'] !== '') { ?>
+                <small class="text-muted">
+                    <?php echo $this->Html->safe($summary['egg']); ?><?php if ($summary['nest'] !== '') { ?> &middot; <?php echo $this->Html->safe($summary['nest']); ?><?php } ?>
+                </small>
+            <?php } ?>
+        </div>
+        <div class="d-flex align-items-center">
+            <?php if ($summary['state']) { ?>
+                <span class="badge badge-<?php echo $this->Html->safe($summary['state']['class']); ?> mr-2"><?php echo $this->Html->safe($summary['state']['label']); ?></span>
+            <?php } ?>
+            <a href="<?php echo $this->Html->safe($panel_url); ?>" target="_blank" rel="noopener" class="btn btn-sm btn-primary">
+                <?php $this->_('Calagopus.service_info.open_panel'); ?>
+            </a>
+        </div>
+    </div>
+
+    <dl class="row mb-0">
+        <dt class="col-sm-3 text-muted"><?php $this->_('Calagopus.service_info.address'); ?></dt>
+        <dd class="col-sm-9">
+            <?php if ($summary['address']) { ?>
+                <span class="text-monospace"><?php echo $this->Html->safe($summary['address']); ?></span>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 ml-2 calagopus-copy" data-copy="<?php echo $this->Html->safe($summary['address']); ?>">
+                    <?php $this->_('Calagopus.service_info.copy'); ?>
+                </button>
+            <?php } else { ?>
+                <span class="text-muted"><?php $this->_('Calagopus.service_info.no_address'); ?></span>
+            <?php } ?>
+        </dd>
+
+        <?php if ($summary['location'] !== '') { ?>
+            <dt class="col-sm-3 text-muted"><?php $this->_('Calagopus.service_info.location'); ?></dt>
+            <dd class="col-sm-9"><?php echo $this->Html->safe($summary['location']); ?></dd>
+        <?php } ?>
+
+        <?php if ($summary['uptime']) { ?>
+            <dt class="col-sm-3 text-muted"><?php $this->_('Calagopus.service_info.uptime'); ?></dt>
+            <dd class="col-sm-9"><?php echo $this->Html->safe($summary['uptime']); ?></dd>
+        <?php } ?>
+
+        <?php foreach (['memory', 'disk', 'cpu'] as $key) { ?>
+            <?php $resource = $summary['resources'][$key]; ?>
+            <dt class="col-sm-3 text-muted"><?php $this->_('Calagopus.service_info.' . $key); ?></dt>
+            <dd class="col-sm-9">
+                <?php if ($resource['used'] !== null) { ?><?php echo $this->Html->safe($resource['used']); ?> / <?php } ?><?php echo $this->Html->safe($resource['limit']); ?>
+                <?php if ($resource['percent'] !== null) { ?>
+                    <?php $bar_class = $resource['percent'] >= 90 ? ' bg-danger' : ($resource['percent'] >= 75 ? ' bg-warning' : ''); ?>
+                    <div class="progress mt-1" style="height: 6px; max-width: 320px;">
+                        <div class="progress-bar<?php echo $bar_class; ?>" role="progressbar" style="width: <?php echo (int)$resource['percent']; ?>%" aria-valuenow="<?php echo (int)$resource['percent']; ?>" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                <?php } ?>
+            </dd>
+        <?php } ?>
+
+        <dt class="col-sm-3 text-muted"><?php $this->_('Calagopus.service_info.includes'); ?></dt>
+        <dd class="col-sm-9 mb-0">
+            <?php
+            $limits = [];
+            foreach ($summary['includes'] as $include) {
+                $limits[] = '<span class="text-nowrap">' . $this->Html->safe($include['label'])
+                    . ' <strong>' . $this->Html->safe($include['value']) . '</strong></span>';
+            }
+            echo implode('<span class="text-muted"> &middot; </span>', $limits);
+            ?>
+        </dd>
+    </dl>
+
+    <script type="text/javascript">
+        $(document).ready(function () {
+            $('.calagopus-copy').off('click').on('click', function () {
+                var button = $(this);
+                navigator.clipboard.writeText(button.data('copy')).then(function () {
+                    button.text(<?php echo json_encode($this->_('Calagopus.service_info.copied', true)); ?>);
+                    setTimeout(function () {
+                        button.text(<?php echo json_encode($this->_('Calagopus.service_info.copy', true)); ?>);
+                    }, 2000);
+                });
+            });
+        });
+    </script>
 <?php } ?>
-</div>

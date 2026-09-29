@@ -665,9 +665,10 @@ class Calagopus extends Module
 
         $row = $this->getModuleRow();
         $this->view->set('module_row', $row);
-        $this->view->set('service_fields', $this->serviceFieldsToObject($service->fields));
-        $this->view->set('server', $this->getServer($service));
-        $this->view->set('panel_url', $this->getPanelUrl($row));
+        $server = $this->getServer($service);
+        $this->view->set('server', $server);
+        $this->view->set('summary', $server ? $this->getServerSummary($server) : null);
+        $this->view->set('panel_url', $server ? $this->getPanelUrl($row) . '/server/' . ($server->uuid ?? '') : null);
 
         return $this->view->fetch();
     }
@@ -681,6 +682,45 @@ class Calagopus extends Module
      */
     public function getClientServiceInfo($service, $package)
     {
+        return $this->getClientServerView($service);
+    }
+
+    /**
+     * Returns all tabs to display to a client when managing a service.
+     *
+     * @param stdClass $package A stdClass object representing the selected package
+     * @return array An array of tabs in the format of method => title
+     */
+    public function getClientTabs($package)
+    {
+        return [
+            'tabClientServer' => Language::_('Calagopus.tab_client_server', true)
+        ];
+    }
+
+    /**
+     * Server tab, summarizing the server on the panel.
+     *
+     * @param stdClass $package A stdClass object representing the current package
+     * @param stdClass $service A stdClass object representing the current service
+     * @param array $get Any GET parameters
+     * @param array $post Any POST parameters
+     * @param array $files Any FILES parameters
+     * @return string The string representing the contents of this tab
+     */
+    public function tabClientServer($package, $service, array $get = null, array $post = null, array $files = null)
+    {
+        return $this->getClientServerView($service);
+    }
+
+    /**
+     * Renders the client summary of the server, shared by the service info and the Server tab.
+     *
+     * @param stdClass $service A stdClass object representing the current service
+     * @return string HTML content
+     */
+    private function getClientServerView($service)
+    {
         $this->view = new View('client_service_info', 'default');
         $this->view->base_uri = $this->base_uri;
         $this->view->setDefaultView('components' . DS . 'modules' . DS . 'calagopus' . DS);
@@ -688,12 +728,49 @@ class Calagopus extends Module
         Loader::loadHelpers($this, ['Form', 'Html']);
 
         $row = $this->getModuleRow();
-        $this->view->set('module_row', $row);
-        $this->view->set('service_fields', $this->serviceFieldsToObject($service->fields));
-        $this->view->set('server', $this->getServer($service));
-        $this->view->set('panel_url', $this->getPanelUrl($row));
+        $server = $this->getServer($service);
+
+        $this->view->set('service', $service);
+        $this->view->set('summary', $server ? $this->getServerSummary($server) : null);
+        $this->view->set('panel_url', $server ? $this->getPanelUrl($row) . '/server/' . ($server->uuid ?? '') : null);
 
         return $this->view->fetch();
+    }
+
+    /**
+     * Summarizes a server for clients, including its live power state and usage when the node
+     * can be reached.
+     *
+     * @param stdClass $server The Calagopus server
+     * @return array The summary
+     */
+    private function getServerSummary($server)
+    {
+        $this->loadLib('calagopus_service');
+        $service_helper = new CalagopusService();
+
+        $usage = null;
+        if (!empty($server->node->uuid)) {
+            $response = $this->apiRequest('GET', '/api/admin/nodes/' . $server->node->uuid . '/servers/resources');
+            $usage = $this->Input->errors() ? null : ($response->resources->{$server->uuid} ?? null);
+            $this->Input->setErrors([]);
+        }
+
+        $resources = $service_helper->getServerResources($server, $usage);
+
+        return [
+            'name' => $server->name ?? '',
+            'egg' => $server->egg->name ?? '',
+            'nest' => $server->nest->name ?? '',
+            'location' => $server->node->location->name ?? '',
+            'address' => $service_helper->getServerAddress($server->allocation ?? null),
+            'state' => $service_helper->getServerState($server, $usage),
+            'uptime' => ($usage->state ?? null) === 'running'
+                ? $service_helper->formatUptime($usage->uptime ?? 0)
+                : null,
+            'resources' => $resources,
+            'includes' => $service_helper->getServerIncludes($server),
+        ];
     }
 
     /**
