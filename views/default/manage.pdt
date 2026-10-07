@@ -248,58 +248,79 @@ $this->Widget->end();
 ?>
 
 <script type="text/javascript">
-    $(document).ready(function() {
-        $('#manage_calagopus a.manage[rel]').blestaModalConfirm({base_url: '<?php echo $this->base_uri;?>', close: '<?php $this->_('AppController.modal.text_close');?>', submit: true});
+    (function(init) {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    })(function() {
+        var confirmOptions = {base_url: '<?php echo $this->base_uri;?>', close: '<?php $this->_('AppController.modal.text_close');?>', submit: true};
+        if (typeof window.blestaModalConfirm === 'function') {
+            window.blestaModalConfirm('#manage_calagopus a.manage[rel]', confirmOptions);
+        } else if (window.jQuery && jQuery.fn.blestaModalConfirm) {
+            jQuery('#manage_calagopus a.manage[rel]').blestaModalConfirm(confirmOptions);
+        }
 
-        $('#calagopus_import_btn').on('click', function(e) {
+        var btn = document.getElementById('calagopus_import_btn');
+        if (!btn) {
+            return;
+        }
+
+        var escapeHtml = function(text) {
+            var div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        };
+
+        btn.addEventListener('click', function(e) {
             e.preventDefault();
 
-            var $btn = $(this);
-            if ($btn.hasClass('disabled')) {
+            if (btn.classList.contains('disabled')) {
                 return;
             }
-            if (!window.confirm($btn.data('confirm'))) {
+            if (!window.confirm(btn.getAttribute('data-confirm'))) {
                 return;
             }
 
-            var $form = $('#calagopus_import_form');
-            var $result = $('#calagopus_import_result');
+            var form = document.getElementById('calagopus_import_form');
+            var result = document.getElementById('calagopus_import_result');
 
-            $btn.addClass('disabled');
-            $result.empty();
+            btn.classList.add('disabled');
+            result.innerHTML = '';
 
-            $.ajax({
-                type: 'POST',
-                url: $form.attr('action'),
-                data: $form.serialize(),
-                dataType: 'json'
-            }).done(function(response) {
+            fetch(form.getAttribute('action'), {
+                method: 'POST',
+                headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+                body: new URLSearchParams(new FormData(form))
+            }).then(function(response) {
+                return response.json();
+            }).then(function(response) {
                 var html = '';
 
                 if (response && response.success) {
-                    html = '<div class="pad"><p><strong>' + $('<div>').text(response.success).html() + '</strong></p>';
+                    html = '<div class="pad"><p><strong>' + escapeHtml(response.success) + '</strong></p>';
                     if (response.notes && response.notes.length) {
                         html += '<ul>';
-                        $.each(response.notes, function(i, note) {
-                            html += '<li>' + $('<div>').text(note).html() + '</li>';
+                        response.notes.forEach(function(note) {
+                            html += '<li>' + escapeHtml(note) + '</li>';
                         });
                         html += '</ul>';
                     }
                     html += '</div>';
                 } else if (response && response.error) {
-                    var errors = [].concat(response.error);
                     html = '<div class="pad"><ul>';
-                    $.each(errors, function(i, err) {
-                        html += '<li>' + $('<div>').text(err).html() + '</li>';
+                    [].concat(response.error).forEach(function(err) {
+                        html += '<li>' + escapeHtml(err) + '</li>';
                     });
                     html += '</ul></div>';
                 }
 
-                $result.html(html);
-            }).fail(function() {
-                $result.html('<div class="pad"><p><strong><?php echo $this->Html->safe($this->_('Calagopus.manage.import_failed', true)); ?></strong></p></div>');
-            }).always(function() {
-                $btn.removeClass('disabled');
+                result.innerHTML = html;
+            }).catch(function() {
+                result.innerHTML = '<div class="pad"><p><strong><?php echo $this->Html->safe($this->_('Calagopus.manage.import_failed', true)); ?></strong></p></div>';
+            }).finally(function() {
+                btn.classList.remove('disabled');
             });
         });
     });

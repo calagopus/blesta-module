@@ -123,9 +123,14 @@ class CalagopusPackage
         // Re-fetch options when the nest or egg is changed
         $fields->setHtml("
             <script type=\"text/javascript\">
-                $(document).off('change.calagopus').on('change.calagopus', '#Calagopus_nest_uuid, #Calagopus_egg_uuid', function() {
-                    fetchModuleOptions();
-                });
+                if (!window.calagopus_package_events) {
+                    window.calagopus_package_events = true;
+                    document.addEventListener('change', function(e) {
+                        if (e.target.matches('#Calagopus_nest_uuid, #Calagopus_egg_uuid') && typeof fetchModuleOptions === 'function') {
+                            fetchModuleOptions();
+                        }
+                    });
+                }
             </script>
         ");
 
