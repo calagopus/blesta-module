@@ -685,12 +685,12 @@ class CalagopusService
         $hours = intdiv($minutes % 1440, 60);
 
         if ($days > 0) {
-            return sprintf('%dd %dh', $days, $hours);
+            return Language::_('Calagopus.service_info.uptime_days', true, $days, $hours);
         }
         if ($hours > 0) {
-            return sprintf('%dh %dm', $hours, $minutes % 60);
+            return Language::_('Calagopus.service_info.uptime_hours', true, $hours, $minutes % 60);
         }
 
-        return sprintf('%dm', $minutes);
+        return Language::_('Calagopus.service_info.uptime_minutes', true, $minutes);
     }
 }

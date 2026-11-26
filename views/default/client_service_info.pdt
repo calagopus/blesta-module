@@ -4,7 +4,7 @@
     <p class="mb-0"><?php $this->_('Calagopus.service_info.unavailable'); ?></p>
 <?php } else { ?>
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
-        <div class="mr-3">
+        <div class="mr-3 text-break text-wrap">
             <h4 class="mb-0"><?php echo $this->Html->safe($summary['name']); ?></h4>
             <?php if ($summary['egg'] !== '') { ?>
                 <small class="text-muted">
@@ -26,7 +26,7 @@
         <dt class="col-sm-3 text-muted"><?php $this->_('Calagopus.service_info.address'); ?></dt>
         <dd class="col-sm-9">
             <?php if ($summary['address']) { ?>
-                <span class="text-monospace"><?php echo $this->Html->safe($summary['address']); ?></span>
+                <span class="text-monospace text-break text-wrap"><?php echo $this->Html->safe($summary['address']); ?></span>
                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 ml-2 calagopus-copy" data-copy="<?php echo $this->Html->safe($summary['address']); ?>">
                     <?php $this->_('Calagopus.service_info.copy'); ?>
                 </button>
@@ -37,7 +37,7 @@
 
         <?php if ($summary['location'] !== '') { ?>
             <dt class="col-sm-3 text-muted"><?php $this->_('Calagopus.service_info.location'); ?></dt>
-            <dd class="col-sm-9"><?php echo $this->Html->safe($summary['location']); ?></dd>
+            <dd class="col-sm-9 text-break text-wrap"><?php echo $this->Html->safe($summary['location']); ?></dd>
         <?php } ?>
 
         <?php if ($summary['uptime']) { ?>

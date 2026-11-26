@@ -664,23 +664,7 @@ class CalagopusImporter
             return $this->catalogs[$cache_key];
         }
 
-        $api = $this->getCalagopusApi($row);
-        $items = [];
-        $page = 1;
-        do {
-            $response = $api->apiRequest('GET', $endpoint, ['page' => $page, 'per_page' => 100]);
-            if ($response->status() >= 400 || $response->status() === 0) {
-                return $this->catalogs[$cache_key] = null;
-            }
-
-            $data = (array)($response->response()->{$wrapper}->data ?? []);
-            foreach ($data as $item) {
-                $items[] = $item;
-            }
-            $page++;
-        } while (count($data) == 100 && $page <= 100);
-
-        return $this->catalogs[$cache_key] = $items;
+        return $this->catalogs[$cache_key] = $this->getCalagopusApi($row)->getAll($endpoint, $wrapper);
     }
 
     /**

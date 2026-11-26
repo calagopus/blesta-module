@@ -25,12 +25,29 @@ node-based deployment, egg variables, and custom (extension-added) feature limit
      used if no protocol is given.
    - **API Key**: Your Calagopus admin API key
    - **Default User Language**: The default language assigned to created panel users (e.g. `en`)
+   - **Delete panel users with clients**: Off by default. See
+     [Deleting Panel Users with Clients](#deleting-panel-users-with-clients).
 
    Saving validates the connection against the panel.
 
 4. Create a **Package** and select the **Calagopus** module. Choose the nest, egg, deployment
    target (a specific node, or one or more locations), resource limits, feature limits, and any
    egg variables. Egg variables marked **(display)** can be edited by clients during checkout.
+
+## Deleting Panel Users with Clients
+
+When **Delete panel users with clients** is enabled on a server, deleting a Blesta client also
+deletes their panel user (external ID `bl-<client id>`) and force-deletes every server that user
+owns on that panel, including servers not created by Blesta. If the panel cannot be cleaned up,
+the client is not deleted and the panel error is shown.
+
+Blesta only sends client deletion events to plugins, so this requires the bundled
+**Calagopus User Sync** plugin:
+
+1. Copy `plugin/calagopus_user_sync/` from this repository to
+   `/path/to/blesta/plugins/calagopus_user_sync/`.
+2. In Blesta, go to **Settings → Company → Plugins → Available**, find **Calagopus User Sync**,
+   and click **Install**.
 
 ## Deployment Modes
 

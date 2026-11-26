@@ -1,0 +1,12 @@
+{
+    "version": "1.0.0",
+    "name": "CalagopusUserSyncPlugin.name",
+    "description": "CalagopusUserSyncPlugin.description",
+    "icon": "bi bi-person-x",
+    "authors": [
+        {
+            "name": "Calagopus",
+            "url": "https://calagopus.com"
+        }
+    ]
+}

@@ -439,6 +439,99 @@ class Calagopus extends Module
     }
 
     /**
+     * Deletes the panel user linked to the given client, along with every server it owns, on each
+     * server (module row) that has user deletion enabled. Called by the Calagopus User Sync plugin
+     * before a client is deleted. Sets Input errors on failure.
+     *
+     * @param int $client_id The ID of the client being deleted
+     * @return bool True if every enabled panel was cleaned up, false otherwise
+     */
+    public function deletePanelUser($client_id)
+    {
+        foreach ($this->getModuleRows() as $row) {
+            if (($row->meta->delete_users_on_delete ?? 'false') != 'true') {
+                continue;
+            }
+
+            $this->setModuleRow($row);
+            $api = $this->getApiFromRow($row);
+
+            $user_endpoint = '/api/admin/users/external/' . rawurlencode('bl-' . $client_id);
+            $user_response = $api->apiRequest('GET', $user_endpoint);
+            $this->log('GET ' . $user_endpoint, json_encode([]), 'input', true);
+            $this->log(
+                'GET ' . $user_endpoint,
+                $user_response->raw(),
+                'output',
+                $user_response->status() < 400 || $user_response->status() == 404
+            );
+
+            if ($user_response->status() == 404) {
+                continue;
+            }
+
+            $user = $user_response->response()->user ?? null;
+            if ($user_response->errors() || !$user) {
+                $errors = $user_response->errors();
+                $this->Input->setErrors(
+                    ['Calagopus' => $errors['api'] ?? [Language::_('Calagopus.!error.user.delete', true)]]
+                );
+                return false;
+            }
+
+            $servers = $this->getAllFromApi(
+                $api,
+                '/api/admin/users/' . $user->uuid . '/servers',
+                'servers',
+                ['owned' => 'true']
+            );
+            if ($servers === null) {
+                $this->Input->setErrors(
+                    ['Calagopus' => ['user' => Language::_('Calagopus.!error.user.delete', true)]]
+                );
+                return false;
+            }
+
+            foreach ($servers as $server) {
+                $params = ['force' => true, 'delete_backups' => true];
+                if (!$this->deleteOrMissing($api, '/api/admin/servers/' . $server->uuid, $params)) {
+                    return false;
+                }
+            }
+
+            if (!$this->deleteOrMissing($api, '/api/admin/users/' . $user->uuid)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Sends a DELETE request, treating a 404 as already deleted. Sets Input errors on failure.
+     *
+     * @param CalagopusApi $api The API client
+     * @param string $endpoint The API endpoint
+     * @param array $params The request parameters (optional)
+     * @return bool True if the resource was deleted or did not exist, false otherwise
+     */
+    private function deleteOrMissing($api, $endpoint, array $params = [])
+    {
+        $response = $api->apiRequest('DELETE', $endpoint, $params);
+        $success = $response->status() == 404 || empty($response->errors());
+
+        $this->log('DELETE ' . $endpoint, json_encode($params), 'input', true);
+        $this->log('DELETE ' . $endpoint, $response->raw(), 'output', $success);
+
+        if (!$success) {
+            $errors = $response->errors();
+            $this->Input->setErrors(['Calagopus' => $errors['api']]);
+        }
+
+        return $success;
+    }
+
+    /**
      * Finds or creates a Calagopus panel user for the given client.
      *
      * @param stdClass $client The Blesta client
@@ -468,7 +561,9 @@ class Calagopus extends Module
 
         if ($create_response->status() != 409) {
             $errors = $create_response->errors();
-            $this->Input->setErrors(['Calagopus' => $errors['api'] ?? ['User creation failed.']]);
+            $this->Input->setErrors(
+                ['Calagopus' => $errors['api'] ?? [Language::_('Calagopus.!error.user.create', true)]]
+            );
             return null;
         }
 
@@ -496,17 +591,7 @@ class Calagopus extends Module
      */
     private function searchUser($api, $search, $field)
     {
-        $response = $api->apiRequest('GET', '/api/admin/users', [
-            'page' => 1,
-            'per_page' => 10,
-            'search' => $search,
-        ]);
-
-        if ($response->status() >= 400) {
-            return null;
-        }
-
-        foreach (($response->response()->users->data ?? []) as $user) {
+        foreach (($api->getAll('/api/admin/users', 'users', ['search' => $search]) ?? []) as $user) {
             if (strcasecmp($user->{$field} ?? '', $search) === 0) {
                 return $user;
             }
@@ -976,51 +1061,29 @@ class Calagopus extends Module
         $api = $this->getApiFromRow($row);
 
         // Nests
-        $nests_response = $api->apiRequest('GET', '/api/admin/nests', ['page' => 1, 'per_page' => 100]);
-        $this->log('GET /api/admin/nests', json_encode([]), 'input', true);
-        $this->log('GET /api/admin/nests', $nests_response->raw(), 'output', $nests_response->status() < 400);
-        if ($nests_response->status() < 400) {
+        $nests = $this->getAllFromApi($api, '/api/admin/nests', 'nests');
+        if ($nests !== null) {
             $package_lists['nests'] = ['' => Language::_('AppController.select.please', true)];
-            foreach (($nests_response->response()->nests->data ?? []) as $nest) {
+            foreach ($nests as $nest) {
                 $package_lists['nests'][$nest->uuid] = $nest->name;
             }
         }
 
         // Locations
-        $locations_response = $api->apiRequest('GET', '/api/admin/locations', ['page' => 1, 'per_page' => 100]);
-        $this->log('GET /api/admin/locations', json_encode([]), 'input', true);
-        $this->log(
-            'GET /api/admin/locations',
-            json_encode([
-                'status' => $locations_response->status(),
-                'errors' => $locations_response->errors()
-            ]),
-            'output',
-            $locations_response->status() < 400
-        );
-        if ($locations_response->status() < 400) {
+        $locations = $this->getAllFromApi($api, '/api/admin/locations', 'locations');
+        if ($locations !== null) {
             $package_lists['locations'] = [];
-            foreach (($locations_response->response()->locations->data ?? []) as $location) {
+            foreach ($locations as $location) {
                 $package_lists['locations'][$location->uuid] = $location->name;
             }
         }
 
         // Nodes
-        $nodes_response = $api->apiRequest('GET', '/api/admin/nodes', ['page' => 1, 'per_page' => 100]);
-        $this->log('GET /api/admin/nodes', json_encode([]), 'input', true);
-        $this->log(
-            'GET /api/admin/nodes',
-            json_encode([
-                'status' => $nodes_response->status(),
-                'errors' => $nodes_response->errors()
-            ]),
-            'output',
-            $nodes_response->status() < 400
-        );
-        if ($nodes_response->status() < 400) {
+        $nodes = $this->getAllFromApi($api, '/api/admin/nodes', 'nodes');
+        if ($nodes !== null) {
             $package_lists['nodes'] = ['' => Language::_('Calagopus.please_select.node', true)];
-            foreach (($nodes_response->response()->nodes->data ?? []) as $node) {
-                $location_name = $node->location->name ?? 'N/A';
+            foreach ($nodes as $node) {
+                $location_name = $node->location->name ?? Language::_('Calagopus.package_lists.no_location', true);
                 $package_lists['nodes'][$node->uuid] = $node->name . ' (' . $location_name . ')';
             }
         }
@@ -1028,14 +1091,10 @@ class Calagopus extends Module
         // Eggs (once a nest is selected)
         $nest_uuid = $vars->meta['nest_uuid'] ?? null;
         if (!empty($nest_uuid)) {
-            $eggs_response = $api->apiRequest(
-                'GET',
-                '/api/admin/nests/' . $nest_uuid . '/eggs',
-                ['page' => 1, 'per_page' => 100]
-            );
-            if ($eggs_response->status() < 400) {
+            $eggs = $this->getAllFromApi($api, '/api/admin/nests/' . $nest_uuid . '/eggs', 'eggs');
+            if ($eggs !== null) {
                 $package_lists['eggs'] = ['' => Language::_('AppController.select.please', true)];
-                foreach (($eggs_response->response()->eggs->data ?? []) as $egg) {
+                foreach ($eggs as $egg) {
                     $package_lists['eggs'][$egg->uuid] = $egg->name;
                 }
             }
@@ -1054,6 +1113,31 @@ class Calagopus extends Module
         }
 
         return $package_lists;
+    }
+
+    /**
+     * Fetches every page of a list from the API, logging the request.
+     *
+     * @param CalagopusApi $api The API client
+     * @param string $endpoint The API endpoint
+     * @param string $wrapper The response key wrapping the list
+     * @param array $params Additional query parameters (optional)
+     * @return array|null The list of items, or null on failure
+     */
+    private function getAllFromApi($api, $endpoint, $wrapper, array $params = [])
+    {
+        $failed = null;
+        $items = $api->getAll($endpoint, $wrapper, $params, $failed);
+
+        $this->log('GET ' . $endpoint, json_encode($params), 'input', true);
+        $this->log(
+            'GET ' . $endpoint,
+            $failed ? $failed->raw() : json_encode(['count' => count($items)]),
+            'output',
+            !$failed
+        );
+
+        return $items;
     }
 
     /**
@@ -1295,8 +1379,12 @@ class Calagopus extends Module
      */
     public function addModuleRow(array &$vars)
     {
-        $meta_fields = ['server_name', 'host_name', 'api_key', 'default_language'];
+        $meta_fields = ['server_name', 'host_name', 'api_key', 'default_language', 'delete_users_on_delete'];
         $encrypted_fields = ['api_key'];
+
+        if (empty($vars['delete_users_on_delete'])) {
+            $vars['delete_users_on_delete'] = 'false';
+        }
 
         $this->Input->setRules($this->getRowRules($vars));
 
@@ -1422,6 +1510,12 @@ class Calagopus extends Module
                         }
                     },
                     'message' => Language::_('Calagopus.!error.api_key.valid', true)
+                ]
+            ],
+            'delete_users_on_delete' => [
+                'valid' => [
+                    'rule' => ['in_array', ['true', 'false']],
+                    'message' => Language::_('Calagopus.!error.delete_users_on_delete.valid', true)
                 ]
             ]
         ];

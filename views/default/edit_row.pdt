@@ -40,6 +40,11 @@ $this->Widget->create($this->_('Calagopus.edit_row.box_title', true));
                 <span class="tooltip block"><?php $this->_('AppController.tooltip.text'); ?><div><?php $this->_('Calagopus.!tooltip.default_language'); ?></div></span>
                 <?php $this->Form->fieldText('default_language', (isset($vars->default_language) ? $vars->default_language : 'en'), ['id' => 'default_language', 'class' => 'block']); ?>
             </li>
+            <li>
+                <?php $this->Form->fieldCheckbox('delete_users_on_delete', 'true', (isset($vars->delete_users_on_delete) ? $vars->delete_users_on_delete : 'false') == 'true', ['id' => 'delete_users_on_delete', 'class' => 'inline']); ?>
+                <?php $this->Form->label($this->_('Calagopus.row_meta.delete_users_on_delete', true), 'delete_users_on_delete', ['class' => 'inline']); ?>
+                <span class="tooltip"><?php $this->_('AppController.tooltip.text'); ?><div><?php $this->_('Calagopus.!tooltip.delete_users_on_delete'); ?></div></span>
+            </li>
         </ul>
     </div>
 

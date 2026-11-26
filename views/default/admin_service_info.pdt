@@ -7,7 +7,7 @@
     <tbody>
         <tr>
             <td><strong><?php $this->_('Calagopus.service_info.server_name'); ?></strong></td>
-            <td><?php echo $this->Html->safe($summary['name']); ?></td>
+            <td class="text-break"><?php echo $this->Html->safe($summary['name']); ?></td>
         </tr>
         <tr>
             <td><strong><?php $this->_('Calagopus.service_info.server_uuid'); ?></strong></td>
@@ -25,7 +25,7 @@
             <td><strong><?php $this->_('Calagopus.service_info.address'); ?></strong></td>
             <td>
                 <?php if ($summary['address']) { ?>
-                    <span class="font-monospace"><?php echo $this->Html->safe($summary['address']); ?></span>
+                    <span class="font-monospace text-break"><?php echo $this->Html->safe($summary['address']); ?></span>
                 <?php } else { ?>
                     <span class="text-muted"><?php $this->_('Calagopus.service_info.no_address'); ?></span>
                 <?php } ?>
@@ -33,7 +33,7 @@
         </tr>
         <tr>
             <td><strong><?php $this->_('Calagopus.service_info.node'); ?></strong></td>
-            <td>
+            <td class="text-break">
                 <?php echo $this->Html->safe($server->node->name ?? ''); ?>
                 <?php if ($summary['location'] !== '') { ?>
                     <span class="text-muted">(<?php echo $this->Html->safe($summary['location']); ?>)</span>

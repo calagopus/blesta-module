@@ -7,6 +7,7 @@ $lang['Calagopus.module_group'] = 'Server Group';
 
 $lang['Calagopus.back_to_manage'] = 'Back';
 $lang['Calagopus.please_select.node'] = '-- Auto (use locations) --';
+$lang['Calagopus.package_lists.no_location'] = 'N/A';
 
 
 // Errors
@@ -14,11 +15,16 @@ $lang['Calagopus.!error.server_name.empty'] = 'You must enter a server label.';
 $lang['Calagopus.!error.host_name.valid'] = 'The Panel URL appears to be invalid.';
 $lang['Calagopus.!error.api_key.empty'] = 'You must enter an API key.';
 $lang['Calagopus.!error.api_key.valid'] = 'Unable to connect with the given Panel URL and API key.';
+$lang['Calagopus.!error.delete_users_on_delete.valid'] = 'Delete panel users with clients must be enabled or disabled.';
 $lang['Calagopus.!error.module_row.missing'] = 'An internal error occurred. The module row is unavailable.';
 $lang['Calagopus.!error.server.missing'] = 'The server could not be found on the panel.';
 $lang['Calagopus.!error.allocation.available'] = 'There are no available allocations on the selected node.';
 $lang['Calagopus.!error.deploy.location'] = 'No node or location is configured for this package.';
+$lang['Calagopus.!error.user.create'] = 'User creation failed.';
+$lang['Calagopus.!error.user.delete'] = 'The panel user linked to this client could not be deleted.';
 $lang['Calagopus.!error.user.conflict'] = 'A panel user with this username already exists and was not linked automatically. Verify that it belongs to this client before linking it manually.';
+$lang['Calagopus.!error.api.http'] = 'API Error (HTTP %1$s)'; // %1$s is the HTTP status code
+$lang['Calagopus.!error.api.curl'] = 'cURL Error: %1$s'; // %1$s is the cURL error message
 $lang['Calagopus.!error.import.module'] = 'The Pterodactyl module is not installed, so there is nothing to import.';
 $lang['Calagopus.!error.import.row_map'] = 'Select a Calagopus server to import at least one Pterodactyl server into.';
 
@@ -40,12 +46,14 @@ $lang['Calagopus.row_meta.server_name'] = 'Server Label';
 $lang['Calagopus.row_meta.host_name'] = 'Panel URL';
 $lang['Calagopus.row_meta.api_key'] = 'API Key';
 $lang['Calagopus.row_meta.default_language'] = 'Default User Language';
+$lang['Calagopus.row_meta.delete_users_on_delete'] = 'Delete panel users with clients';
 
 
 // Module row tooltips
 $lang['Calagopus.!tooltip.host_name'] = 'Enter the URL of your Calagopus panel, e.g. https://panel.example.com. HTTPS is used if no protocol is given.';
 $lang['Calagopus.!tooltip.api_key'] = 'Enter the admin API key generated in your Calagopus panel.';
 $lang['Calagopus.!tooltip.default_language'] = 'The default language assigned to newly created panel users (e.g. "en").';
+$lang['Calagopus.!tooltip.delete_users_on_delete'] = 'When a client is deleted, permanently delete the panel user linked to them and every server they own on this panel, including servers not created by Blesta. If the panel user existed before Blesta linked it, it is deleted too. If the panel cannot be cleaned up, the client is not deleted. Requires the Calagopus User Sync plugin.';
 
 
 // Module management
@@ -110,6 +118,9 @@ $lang['Calagopus.service_info.open_panel'] = 'Open Panel';
 $lang['Calagopus.service_info.unavailable'] = 'Server information is not available.';
 $lang['Calagopus.service_info.location'] = 'Location';
 $lang['Calagopus.service_info.uptime'] = 'Uptime';
+$lang['Calagopus.service_info.uptime_days'] = '%1$sd %2$sh'; // %1$s is the number of days, %2$s is the number of hours
+$lang['Calagopus.service_info.uptime_hours'] = '%1$sh %2$sm'; // %1$s is the number of hours, %2$s is the number of minutes
+$lang['Calagopus.service_info.uptime_minutes'] = '%1$sm'; // %1$s is the number of minutes
 $lang['Calagopus.service_info.cpu'] = 'CPU';
 $lang['Calagopus.service_info.includes'] = 'Includes';
 $lang['Calagopus.service_info.databases'] = 'Databases';

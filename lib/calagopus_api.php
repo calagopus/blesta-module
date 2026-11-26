@@ -86,10 +86,48 @@ class CalagopusApi
         curl_close($ch);
 
         if ($raw === false) {
-            return new CalagopusResponse(0, json_encode(['errors' => ['cURL Error: ' . $error]]));
+            return new CalagopusResponse(
+                0,
+                json_encode(['errors' => [Language::_('Calagopus.!error.api.curl', true, $error)]])
+            );
         }
 
         return new CalagopusResponse($status, $raw);
+    }
+
+    /**
+     * Fetches every page of a paginated list endpoint.
+     *
+     * @param string $endpoint The API endpoint (e.g. /api/admin/nests)
+     * @param string $wrapper The response key wrapping the list (e.g. nests)
+     * @param array $params Additional query parameters (optional)
+     * @param CalagopusResponse $failed Set to the failing response, if any (optional)
+     * @return array|null The list of items, or null if a page failed
+     */
+    public function getAll($endpoint, $wrapper, array $params = [], &$failed = null)
+    {
+        $items = [];
+        $page = 1;
+        do {
+            $response = $this->apiRequest('GET', $endpoint, $params + ['page' => $page, 'per_page' => 100]);
+            if ($response->status() >= 400 || $response->status() === 0) {
+                $failed = $response;
+                return null;
+            }
+
+            $list = $response->response()->{$wrapper} ?? null;
+            $data = (array)($list->data ?? []);
+            foreach ($data as $item) {
+                $items[] = $item;
+            }
+
+            if (isset($list->total) && count($items) >= (int)$list->total) {
+                break;
+            }
+            $page++;
+        } while (count($data) == 100 && $page <= 100);
+
+        return $items;
     }
 
     /**
@@ -203,7 +241,7 @@ class CalagopusResponse
         }
 
         if (empty($errors)) {
-            $errors[] = 'API Error (HTTP ' . $this->status . ')';
+            $errors[] = Language::_('Calagopus.!error.api.http', true, $this->status);
         }
 
         return ['api' => $errors];
